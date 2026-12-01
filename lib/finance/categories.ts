@@ -27,16 +27,9 @@ export function normalizeCategoryName(name: string) {
   return { name: trimmed, nameKey: trimmed.toLowerCase() };
 }
 
-/**
- * Categoria do usuário com esse nome, arquivada ou não.
- * Até a migration da 9h, categorias criadas pelo código antigo podem estar com
- * nameKey nulo; essas só são achadas pelo nome exato. Remover o OR na 9h.
- */
-function findCategoryByName(userId: string, name: string, nameKey: string) {
-  return prisma.category.findFirst({
-    where: { userId, OR: [{ nameKey }, { nameKey: null, name }] },
-    orderBy: { nameKey: { sort: 'asc', nulls: 'last' } },
-  });
+/** Categoria do usuário com esse nome, arquivada ou não. */
+function findCategoryByName(userId: string, nameKey: string) {
+  return prisma.category.findFirst({ where: { userId, nameKey } });
 }
 
 export type BudgetStatus = {
@@ -199,8 +192,8 @@ export async function getBudgetStatus(
   categoryName: string,
   month?: string,
 ): Promise<BudgetStatus | null> {
-  const { name, nameKey } = normalizeCategoryName(categoryName);
-  const category = await findCategoryByName(userId, name, nameKey);
+  const { nameKey } = normalizeCategoryName(categoryName);
+  const category = await findCategoryByName(userId, nameKey);
   if (category?.archivedAt || !category?.budget || Number(category.budget) <= 0)
     return null;
 
@@ -250,11 +243,7 @@ export async function createCategory(
     budget: budget && budget > 0 ? budget : null,
   };
 
-  const existing = await findCategoryByName(
-    userId,
-    normalized.name,
-    normalized.nameKey,
-  );
+  const existing = await findCategoryByName(userId, normalized.nameKey);
   if (existing && !existing.archivedAt) return { status: 'conflict' };
 
   try {
@@ -295,11 +284,7 @@ export async function resolveCategoryForUse(
   const normalized = normalizeCategoryName(name);
   if (!normalized.name) throw new Error('Categoria inválida');
 
-  const existing = await findCategoryByName(
-    userId,
-    normalized.name,
-    normalized.nameKey,
-  );
+  const existing = await findCategoryByName(userId, normalized.nameKey);
   if (existing) {
     if (!existing.archivedAt || existing.id === currentCategoryId) {
       return existing;
@@ -322,11 +307,7 @@ export async function resolveCategoryForUse(
   } catch (error) {
     // Outra requisição criou a mesma categoria entre a busca e o create
     if (!isUniqueViolation(error)) throw error;
-    const created = await findCategoryByName(
-      userId,
-      normalized.name,
-      normalized.nameKey,
-    );
+    const created = await findCategoryByName(userId, normalized.nameKey);
     if (!created) throw error;
     return created;
   }
