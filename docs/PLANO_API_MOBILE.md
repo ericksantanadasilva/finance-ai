@@ -470,5 +470,9 @@ Cada etapa termina com lint, build, a lista de arquivos e uma sugestão de commi
     - Conferido no app de produção (telas antigas): lista de categorias, definir e remover limite, e pausar e retomar recorrência
   - [ ] Telas do app para categorias (criar, arquivar, editar a cor) e edição de recorrência, usando o `POST`/`PATCH`/`DELETE /categories` e o `PATCH /recurring/:id` já publicados
   - [ ] **9h** Migration `category_name_key_required`, para depois de alguns dias com o código novo no ar (no ar desde 27/11/2026): novo backfill dos `nameKey` nulos (criados pelo código antigo entre a 9a e o deploy), `NOT NULL` e remoção do unique `(name, userId)`. Antes, repetir a consulta de duplicatas no `finance_dev` e no `finance`: um nome com espaço nas pontas gravado pelo código antigo pode ter virado uma segunda categoria. Depois, tirar o `OR` do `findCategoryByName`
+    - Consulta no `finance` (01/12/2026): 0 duplicatas e 0 categorias com `nameKey` nulo
+    - Migration `20261201120000_category_name_key_required` gerada pelo `migrate diff` (backfill de segurança dos nulos, `NOT NULL` e `DROP INDEX "Category_name_userId_key"`); o `findCategoryByName` passa a buscar só pelo `nameKey`
+    - Ordem: migration no `finance` antes do deploy (o código anterior grava o `nameKey`, então funciona com a coluna obrigatória)
+    - Depois dela, a imagem `finance-app:pre-categorias` deixa de servir de volta: o código antigo cria categoria sem `nameKey` e quebra no `NOT NULL`. A volta passa a ser a imagem do PR #5
   - Deploy: 9a em produção antes do deploy (aditiva, o código antigo continua funcionando; feito em 27/11/2026); 9h só depois do código novo no ar
   - Fora do escopo: o `RecurringDialog` calcula o mês atual pelo fuso do navegador, não pelo `APP_TIME_ZONE` (já existia)
